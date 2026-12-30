@@ -6,11 +6,10 @@ on:
       tagInput:
         description: 'Tag'
         required: true
-
   release:
-    types: [created]
-    tags:
-      - 'v*'
+    types: [published]
+
+permissions: {}
 
 jobs:
   build-and-push-image:
@@ -18,38 +17,43 @@ jobs:
     permissions:
       contents: read
       packages: write
+    env:
+      VERSION: ${{ inputs.tagInput || github.ref_name }}
     steps:
-      -
-        name: Checkout
-        uses: actions/checkout@v4
-      -
-        name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-      -
-        name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-      -
-        name: Login to Docker Hub
-        uses: docker/login-action@v3
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          registry: docker.io
-          username: ${{ secrets.DOCKER_HUB_USER }}
-          password: ${{ secrets.DOCKER_HUB_TOKEN }}
-      - name: Determine version tag
-        id: version-tag
+          persist-credentials: false
+      - name: Set up PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.2'
+          extensions: sockets
+          coverage: none
+      - name: Install dependencies
+        run: composer update --prefer-stable --prefer-dist --no-interaction
+      - name: Run tests
+        run: vendor/bin/phpunit
+      - name: Build Takeout
         run: |
-          INPUT_VALUE="${{ github.event.inputs.tagInput }}"
-          if [ -z "$INPUT_VALUE" ]; then
-            INPUT_VALUE="${{ github.ref_name }}"
-          fi
-          echo "::set-output name=value::$INPUT_VALUE"
-      -
-        name: Build and push
-        uses: docker/build-push-action@v6
+          php takeout app:build --build-version="$VERSION" --no-interaction
+          php builds/takeout --version | grep -F "$VERSION"
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            tighten/takeout:latest
-            tighten/takeout:${{ steps.version-tag.outputs.value }}
+            ghcr.io/berniechiu/takeout:latest
+            ghcr.io/berniechiu/takeout:${{ env.VERSION }}
