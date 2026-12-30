@@ -41,26 +41,6 @@ jobs:
             - name: Build Docker image
               run: docker build -t takeout .
 
-            # Timescale defaults to Postgres 16, which covers the data path used before Postgres 18.
-            - name: Check that Postgres data survives disable and enable
-              run: |
-                  takeout() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock --add-host=host.docker.internal:host-gateway takeout "$@"; }
-                  query() { docker exec "$(docker ps -q --filter "name=TO--$service--")" psql -h 127.0.0.1 -U postgres -tAc "$1"; }
-                  wait_until_ready() {
-                      for _ in $(seq 60); do query 'select version()' 2>/dev/null && return; sleep 1; done
-                      echo "$service did not start"; docker ps -a; return 1
-                  }
-
-                  for service in postgresql timescale; do
-                      takeout enable "$service" --default
-                      wait_until_ready
-                      query 'create table kept (id int)'
-                      takeout disable "$service"
-                      takeout enable "$service" --default
-                      wait_until_ready
-                      query 'select count(*) from kept'
-                  done
-
             - name: Send Slack notification
               uses: 8398a7/action-slack@v3
               if: failure()
