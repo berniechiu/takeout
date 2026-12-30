@@ -26,8 +26,10 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
-          php-version: '8.2'
+          php-version: '8.5'
           extensions: sockets
+          # The Box version bundled with Laravel Zero 11 aborts on PHP 8.5 deprecations.
+          ini-values: error_reporting=E_ALL & ~E_DEPRECATED
           coverage: none
       - name: Install dependencies
         run: composer update --prefer-stable --prefer-dist --no-interaction

@@ -1,4 +1,4 @@
-FROM php:8.2-cli-alpine
+FROM php:8.5-cli-alpine
 
 ENV TAKEOUT_CONTAINER=1
 
