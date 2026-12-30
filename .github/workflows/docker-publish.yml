@@ -12,11 +12,10 @@ on:
 permissions: {}
 
 jobs:
-  build-and-push-image:
+  build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
     env:
       VERSION: ${{ inputs.tagInput || github.ref_name }}
     steps:
@@ -38,6 +37,34 @@ jobs:
         run: |
           php takeout app:build --build-version="$VERSION" --no-interaction
           php builds/takeout --version | grep -F "$VERSION"
+      - name: Upload build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: takeout
+          path: builds/takeout
+          if-no-files-found: error
+
+  build-and-push-image:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ inputs.tagInput || github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: takeout
+          path: builds
+      # Artifacts drop the executable bit, which the image entrypoint needs.
+      - name: Make build executable
+        run: chmod +x builds/takeout
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - name: Set up Docker Buildx
