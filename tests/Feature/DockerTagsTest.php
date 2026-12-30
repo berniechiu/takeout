@@ -36,12 +36,17 @@ class DockerTagsTest extends TestCase
     /** @test */
     public function it_sorts_the_versions_naturally()
     {
-        $postgres = app(PostgreSql::class);
-        $dockerTags = app(DockerTags::class, ['service' => $postgres]);
-        $tags = collect($dockerTags->getTags());
+        $handlerStack = HandlerStack::create(new MockHandler([
+            new Response(200, [], json_encode([
+                'results' => collect(['9.6', '18.6', 'latest', '18.10', '17.5'])->map(fn ($tag) => [
+                    'name' => $tag,
+                    'images' => [['architecture' => 'amd64'], ['architecture' => 'arm64']],
+                ]),
+            ])),
+        ]));
+        $dockerTags = new DockerTags(new Client(['handler' => $handlerStack]), app(PostgreSql::class));
 
-        $this->assertEquals('latest', $tags->shift());
-        $this->assertEquals('18.6', $tags->shift());
+        $this->assertEquals(['latest', '18.10', '18.6', '17.5', '9.6'], $dockerTags->getTags()->all());
     }
 
     /**
