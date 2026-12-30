@@ -277,7 +277,9 @@ Nope! Your data will stick around! By default almost all of our services use a "
 
 So, when you disable the MySQL service, for example, that volume--with all your data in it--will just sit there quietly. And when you re-enable, as long as you attach it to the same volume, all your data will still be there.
 
-For Postgres, also enter the same major version as before (e.g. `18`) instead of accepting `latest`. A newer major version won't start on the old data; your data is safe, and re-enabling the old version brings it back.
+For Postgres, also enter the same major version as before (e.g. `18`) instead of accepting `latest`, because a newer major version won't start on the old data.
+
+If you're switching from `tighten/takeout`, some databases aren't stored in their named volume: Postgres and PGVector 17 or older enabled with v3.2.1, and PostGIS enabled with any version. Back those up before disabling them, then restore into a new volume name.
 
 </details>
 
@@ -327,4 +329,4 @@ docker buildx create --use
 
 After that, retrying the `buildx` command should work.
 
-Please, note that building the container will simply copy the current version of the Takeout `phar` file at [builds/takeout](./builds/takeout) to inside the container and publish that, so make sure you have to most recent version built locally. If you don't, run `php ./takeout app:build` before building the Docker image.
+The image copies the Takeout `phar` file at [builds/takeout](./builds/takeout), so run `php ./takeout app:build` first.
