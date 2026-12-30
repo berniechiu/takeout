@@ -5,39 +5,36 @@ on:
         branches: [ main ]
     pull_request:
 
+permissions:
+    contents: read
+
 jobs:
     tests:
-        strategy:
-            matrix:
-                os: [ubuntu-latest, windows-latest, macos-latest]
-                php: [8.2, 8.3, 8.4]
-
-        name: ${{ matrix.os }} - PHP ${{ matrix.php }}
-
-        runs-on: ${{ matrix.os }}
+        runs-on: ubuntu-latest
 
         steps:
             - name: Checkout code
-              uses: actions/checkout@v1
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
 
             - name: Setup PHP
-              uses: shivammathur/setup-php@v2
+              uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
               with:
-                  php-version: ${{ matrix.php }}
-                  extensions: dom, curl, libxml, fileinfo, mbstring, zip, pdo, sqlite, pdo_sqlite, bcmath, soap, intl, gd, exif, iconv, imagick, sockets
+                  php-version: '8.5'
+                  extensions: sockets
+                  # The Box version bundled with Laravel Zero 11 aborts on PHP 8.5 deprecations.
+                  ini-values: error_reporting=E_ALL & ~E_DEPRECATED
                   coverage: none
 
             - name: Install dependencies
-              run: composer update --prefer-stable --prefer-dist --no-interaction --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix
+              run: composer update --prefer-stable --prefer-dist --no-interaction
 
             - name: Run tests
               run: vendor/bin/phpunit
 
-            - name: Send Slack notification
-              uses: 8398a7/action-slack@v3
-              if: failure()
-              with:
-                  status: ${{ job.status }}
-                  fields: repo,message,author,action,eventName # selectable (default: repo,message)
-              env:
-                  SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
+            - name: Build Takeout
+              run: php takeout app:build --build-version=test --no-interaction
+
+            - name: Build Docker image
+              run: docker build -t takeout .

@@ -1,4 +1,4 @@
-FROM php:8.2-cli-alpine
+FROM php:8.5-cli-alpine
 
 ENV TAKEOUT_CONTAINER=1
 
@@ -12,7 +12,7 @@ RUN apk add --no-cache --update docker openrc ncurses \
 
 WORKDIR /takeout
 
-COPY builds/takeout /usr/local/bin/takeout
+COPY --chmod=0755 builds/takeout /usr/local/bin/takeout
 
 ENTRYPOINT ["takeout"]
 

@@ -36,12 +36,12 @@ class DockerTagsTest extends TestCase
     /** @test */
     public function it_sorts_the_versions_naturally()
     {
-        $postgres = app(PostgreSql::class);
-        $dockerTags = app(DockerTags::class, ['service' => $postgres]);
-        $tags = collect($dockerTags->getTags());
+        $handlerStack = HandlerStack::create($this->mockImagesResponseHandler(
+            array_fill_keys(['9.6', '18.6', 'latest', '18.10', '17.5'], ['amd64', 'arm64'])
+        ));
+        $dockerTags = new DockerTags(new Client(['handler' => $handlerStack]), app(PostgreSql::class));
 
-        $this->assertEquals('latest', $tags->shift());
-        $this->assertEquals('18.6', $tags->shift());
+        $this->assertEquals(['latest', '18.10', '18.6', '17.5', '9.6'], $dockerTags->getTags()->all());
     }
 
     /**
@@ -75,33 +75,20 @@ class DockerTagsTest extends TestCase
         $this->assertEquals('1.0.0', $dockerTags->getLatestTag());
     }
 
-    private function mockImagesResponseHandler()
+    private function mockImagesResponseHandler(?array $tags = null)
     {
+        $tags ??= [
+            'latest' => ['x86_64', 'amd64'],
+            '1.0.0' => ['x86_64', 'amd64'],
+            '1.0.0-arm64' => ['arm64', 'aarch64'],
+        ];
+
         return new MockHandler([
             new Response(200, [], json_encode([
-                'results' => [
-                    [
-                        'name' => 'latest',
-                        'images' => [
-                            ['architecture' => 'x86_64'],
-                            ['architecture' => 'amd64'],
-                        ],
-                    ],
-                    [
-                        'name' => '1.0.0',
-                        'images' => [
-                            ['architecture' => 'x86_64'],
-                            ['architecture' => 'amd64'],
-                        ],
-                    ],
-                    [
-                        'name' => '1.0.0-arm64',
-                        'images' => [
-                            ['architecture' => 'arm64'],
-                            ['architecture' => 'aarch64'],
-                        ],
-                    ],
-                ],
+                'results' => collect($tags)->map(fn ($architectures, $tag) => [
+                    'name' => $tag,
+                    'images' => array_map(fn ($architecture) => ['architecture' => $architecture], $architectures),
+                ])->values(),
             ])),
         ]);
     }
